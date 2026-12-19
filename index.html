@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>APEX GP — 2D Formula 1 Racing</title>
+    <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+    <div id="app">
+        <!-- Main Race Canvas -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Starting Lights Gantry (Top Center) -->
+        <div id="lightsGantry" class="hidden" aria-live="polite">
+            <div class="gantry-frame">
+                <div class="light-pod"><span class="light-bulb" data-pod="0"></span><span class="light-bulb" data-pod="0"></span></div>
+                <div class="light-pod"><span class="light-bulb" data-pod="1"></span><span class="light-bulb" data-pod="1"></span></div>
+                <div class="light-pod"><span class="light-bulb" data-pod="2"></span><span class="light-bulb" data-pod="2"></span></div>
+                <div class="light-pod"><span class="light-bulb" data-pod="3"></span><span class="light-bulb" data-pod="3"></span></div>
+                <div class="light-pod"><span class="light-bulb" data-pod="4"></span><span class="light-bulb" data-pod="4"></span></div>
+            </div>
+            <div id="lightsBanner" class="lights-banner"></div>
+        </div>
+
+        <!-- Off-track / Lap Flash Banner -->
+        <div id="toastBanner" class="toast-banner hidden"></div>
+
+        <!-- In-Race HUD Overlay -->
+        <div id="hud" class="hud hidden">
+            <!-- Top Left: Position, Lap & Timing Tower -->
+            <div class="hud-top-left">
+                <div class="broadcast-pill primary-pill">
+                    <div class="pill-segment pos-segment">
+                        <span class="micro-label">POS</span>
+                        <span id="hudPosition" class="big-value">P1<small>/6</small></span>
+                    </div>
+                    <div class="pill-divider"></div>
+                    <div class="pill-segment">
+                        <span class="micro-label">LAP</span>
+                        <span id="hudLap" class="big-value">1<small>/3</small></span>
+                    </div>
+                </div>
+                <div id="timingTower" class="timing-tower"></div>
+            </div>
+
+            <!-- Top Right: Timers & Controls -->
+            <div class="hud-top-right">
+                <div class="timing-box">
+                    <div class="time-row">
+                        <span class="micro-label">CURRENT</span>
+                        <span id="hudCurrentLap" class="mono-value">0:00.000</span>
+                    </div>
+                    <div class="time-row">
+                        <span class="micro-label">BEST LAP</span>
+                        <span id="hudBestLap" class="mono-value best-accent">--:--.---</span>
+                    </div>
+                </div>
+                <div class="hud-actions">
+                    <button id="autopilotBtn" class="icon-btn auto-btn" title="Toggle Auto-Drive (P)" aria-label="Toggle Auto-Drive">AUTO</button>
+                    <button id="muteBtn" class="icon-btn" title="Toggle Audio (M)" aria-label="Toggle Audio">🔊</button>
+                    <button id="restartBtn" class="icon-btn" title="Restart Race (R)" aria-label="Restart Race">↻</button>
+                    <button id="menuBtn" class="icon-btn" title="Circuit Menu" aria-label="Circuit Menu">≡</button>
+                </div>
+            </div>
+
+            <!-- Bottom Left: Corner Mini-Map -->
+            <div class="hud-bottom-left">
+                <div class="minimap-card">
+                    <canvas id="minimapCanvas" width="190" height="140"></canvas>
+                    <div class="minimap-caption">
+                        <span id="hudTrackName">MONZA SPEED</span>
+                        <span id="hudSurfaceTag" class="surface-tag">ASPHALT</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Right: Telemetry Cluster -->
+            <div class="hud-bottom-right">
+                <div class="telemetry-panel">
+                    <div class="rpm-bar" id="rpmBar"></div>
+                    <div class="telemetry-main">
+                        <div class="gear-box">
+                            <span class="micro-label">GEAR</span>
+                            <span id="hudGear" class="gear-value">N</span>
+                        </div>
+                        <div class="speed-box">
+                            <span id="hudSpeed" class="speed-value">0</span>
+                            <span class="speed-unit">KM/H</span>
+                        </div>
+                    </div>
+                    <div class="drs-section">
+                        <div class="drs-header">
+                            <span class="micro-label">DRS / BOOST <kbd>SPACE</kbd></span>
+                            <span id="hudDrsStatus" class="drs-badge">READY</span>
+                        </div>
+                        <div class="drs-track">
+                            <div id="hudDrsFill" class="drs-fill"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Start / Circuit Selection Overlay -->
+        <div id="menuOverlay" class="overlay">
+            <div class="menu-card">
+                <header class="menu-header">
+                    <div class="brand-row">
+                        <span class="f1-stripe"></span>
+                        <div>
+                            <h1 class="brand-title">APEX <span>GP</span></h1>
+                            <p class="brand-subtitle">2D TOP-DOWN FORMULA RACING</p>
+                        </div>
+                    </div>
+                    <button id="menuMuteBtn" class="btn-ghost" type="button">🔊 AUDIO ON</button>
+                </header>
+
+                <div class="menu-grid">
+                    <section class="track-section">
+                        <h2 class="section-heading">SELECT CIRCUIT</h2>
+                        <div id="trackCards" class="track-cards"></div>
+
+                        <div class="controls-strip">
+                            <span><kbd>W</kbd>/<kbd>↑</kbd> Throttle</span>
+                            <span><kbd>S</kbd>/<kbd>↓</kbd> Brake / Rev</span>
+                            <span><kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> Steer</span>
+                            <span><kbd>SPACE</kbd> DRS Boost</span>
+                        </div>
+
+                        <div class="start-row">
+                            <button id="startRaceBtn" class="btn-primary" type="button">
+                                START GRAND PRIX
+                            </button>
+                            <button id="startAutoBtn" class="btn-secondary" type="button">
+                                AUTO-DRIVE
+                            </button>
+                        </div>
+                    </section>
+
+                    <aside class="leaderboard-panel">
+                        <div class="lb-header">
+                            <h2 class="section-heading">TOP 10 FASTEST LAPS</h2>
+                            <span id="menuLbTrack" class="lb-track-badge">MONZA</span>
+                        </div>
+                        <div id="menuLeaderboard" class="lb-list"></div>
+                    </aside>
+                </div>
+            </div>
+        </div>
+
+        <!-- Post-Race Results Overlay -->
+        <div id="resultsOverlay" class="overlay hidden">
+            <div class="results-card">
+                <div class="results-header">
+                    <div>
+                        <span class="micro-label">CHEQUERED FLAG</span>
+                        <h2 id="resultsTitle" class="results-title">RACE COMPLETE</h2>
+                        <p id="resultsSubtitle" class="brand-subtitle">MONZA SPEED · 3 LAPS</p>
+                    </div>
+                    <div id="resultsPositionBadge" class="results-pos-badge">P1</div>
+                </div>
+
+                <div class="results-stats">
+                    <div class="stat-tile">
+                        <span class="micro-label">TOTAL TIME</span>
+                        <span id="resultsTotalTime" class="stat-value">0:00.000</span>
+                    </div>
+                    <div class="stat-tile">
+                        <span class="micro-label">BEST LAP</span>
+                        <span id="resultsBestLap" class="stat-value accent">0:00.000</span>
+                    </div>
+                </div>
+
+                <form id="scoreForm" class="score-form">
+                    <label for="playerNameInput" class="micro-label">SUBMIT TO LEADERBOARD</label>
+                    <div class="score-input-row">
+                        <input
+                            id="playerNameInput"
+                            type="text"
+                            maxlength="24"
+                            placeholder="Driver name (e.g. HAM)"
+                            autocomplete="off"
+                            required
+                        />
+                        <button id="submitScoreBtn" type="submit" class="btn-primary btn-sm">
+                            SAVE SCORE
+                        </button>
+                    </div>
+                    <p id="scoreFeedback" class="score-feedback"></p>
+                </form>
+
+                <div class="results-lb-wrap">
+                    <h3 class="section-heading">CIRCUIT LEADERBOARD</h3>
+                    <div id="resultsLeaderboard" class="lb-list lb-list-compact"></div>
+                </div>
+
+                <div class="results-actions">
+                    <button id="raceAgainBtn" class="btn-primary" type="button">RACE AGAIN</button>
+                    <button id="changeTrackBtn" class="btn-secondary" type="button">CHANGE CIRCUIT</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/tracks.js"></script>
+    <script src="/static/game.js"></script>
+</body>
+</html>
