@@ -5,8 +5,11 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY main.py database.py ./
-COPY static/ ./static/
+COPY . .
+RUN mkdir -p static && \
+    for f in index.html style.css game.js tracks.js; do \
+        if [ -f "$f" ] && [ ! -f "static/$f" ]; then mv "$f" "static/$f"; fi; \
+    done
 
 EXPOSE 8000
 
